@@ -1,0 +1,105 @@
+using UnityEngine;
+
+public class BottlePour : MonoBehaviour
+{
+    public Transform pourPoint;
+    public AudioSource pourSound;
+    public Animator animator;
+
+    private bool isPouring = false;
+    private BottleWater water;
+
+    void Start()
+    {
+        water = GetComponent<BottleWater>();
+    }
+
+    public void PourTo(BottlePour targetBottle)
+    {
+        if (isPouring) return;
+        if (!water.HasWater()) return;
+
+        StartCoroutine(PourRoutine(targetBottle));
+    }
+
+    private IEnumerator PourRoutine(BottlePour target)
+    {
+        isPouring = true;
+
+        animator.SetTrigger("Pour");     // Play animation
+        pourSound.Play();                // Play sound
+
+        yield return new WaitForSeconds(0.5f);
+
+        water.TransferWater(target.water);  // Move color water
+
+        yield return new WaitForSeconds(0.8f);
+
+        isPouring = false;
+    }
+}using UnityEngine;
+using System.Collections.Generic;
+
+public class BottleWater : MonoBehaviour
+{
+    public List<Color> waterLayers = new List<Color>();
+    public int maxLayers = 4;
+
+    public bool HasWater()
+    {
+        return waterLayers.Count > 0;
+    }
+
+    public void TransferWater(BottleWater target)
+    {
+        if (waterLayers.Count == 0) return;
+        if (target.waterLayers.Count >= target.maxLayers) return;
+
+        Color topColor = waterLayers[waterLayers.Count - 1];
+        waterLayers.RemoveAt(waterLayers.Count - 1);
+
+        target.waterLayers.Add(topColor);
+        target.UpdateVisual();
+        UpdateVisual();
+    }
+
+    public void UpdateVisual()
+    {
+        // You can update the 3D water height and color here
+        // Example only:
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            Renderer r = transform.GetChild(i).GetComponent<Renderer>();
+            if (i < waterLayers.Count)
+                r.material.color = waterLayers[i];
+            else
+                r.enabled = false;
+        }
+    }
+}using UnityEngine;
+
+public class PuzzleManager : MonoBehaviour
+{
+    public BottleWater[] bottles;
+
+    void Update()
+    {
+        if (IsPuzzleSolved())
+            Debug.Log("Puzzle Completed!");
+    }
+
+    bool IsPuzzleSolved()
+    {
+        foreach (var bottle in bottles)
+        {
+            if (bottle.waterLayers.Count == 0) continue;
+
+            Color c = bottle.waterLayers[0];
+            foreach (var layer in bottle.waterLayers)
+            {
+                if (layer != c) return false;
+            }
+        }
+        return true;
+    }
+}
